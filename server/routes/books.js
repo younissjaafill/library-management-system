@@ -27,6 +27,51 @@ router.get('/', async (req, res) => {
   res.json(result.rows);
 });
 
+// GET search external books via Big Book API (admin/librarian only)
+router.get('/external/search', authenticate, syncUser, requireRole('admin', 'librarian'), async (req, res) => {
+  const { q } = req.query;
+  if (!q || !q.trim()) return res.json({ books: [] });
+
+  const url = `https://api.bigbookapi.com/search-books?query=${encodeURIComponent(q)}&number=12&group-results=true&api-key=${process.env.BOOK_API}`;
+  const response = await fetch(url);
+  if (!response.ok) return res.status(502).json({ error: 'Big Book API error', status: response.status });
+  const data = await response.json();
+
+  // Flatten grouped results (each group is an array of editions)
+  const books = (data.books || []).map(group => {
+    const b = Array.isArray(group) ? group[0] : group;
+    return {
+      id: b.id,
+      title: b.title,
+      subtitle: b.subtitle || '',
+      cover_url: b.image || '',
+      authors: (b.authors || []).map(a => a.name),
+      rating: b.rating?.average ?? null,
+    };
+  });
+  res.json({ available: data.available || 0, books });
+});
+
+// GET full book details from Big Book API by external id (admin/librarian only)
+router.get('/external/:bookApiId', authenticate, syncUser, requireRole('admin', 'librarian'), async (req, res) => {
+  const url = `https://api.bigbookapi.com/${req.params.bookApiId}?api-key=${process.env.BOOK_API}`;
+  const response = await fetch(url);
+  if (!response.ok) return res.status(502).json({ error: 'Big Book API error', status: response.status });
+  const b = await response.json();
+
+  res.json({
+    title: b.title || '',
+    subtitle: b.subtitle || '',
+    author: (b.authors || []).map(a => a.name).join(', '),
+    isbn: b.isbn13 || b.isbn || '',
+    cover_url: b.image || '',
+    description: b.description || '',
+    genre: b.genres?.[0] || '',
+    published_year: b.publish_date ? new Date(b.publish_date).getFullYear() : '',
+    rating: b.rating?.average ?? null,
+  });
+});
+
 // GET single book
 router.get('/:id', async (req, res) => {
   const result = await db.query(

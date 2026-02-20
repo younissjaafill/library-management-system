@@ -66,7 +66,7 @@ export default function BooksPage() {
           onChange={e => setGenre(e.target.value)}
         >
           <option value="">All Genres</option>
-          {['Fiction', 'Non-Fiction', 'Science', 'History', 'Biography', 'Technology', 'Fantasy', 'Mystery'].map(g => (
+          {['Fiction', 'Non-Fiction', 'Science', 'Science Fiction', 'History', 'Biography', 'Technology', 'Fantasy', 'Mystery'].map(g => (
             <option key={g} value={g}>{g}</option>
           ))}
         </select>
@@ -86,34 +86,35 @@ export default function BooksPage() {
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {books.map(book => (
-            <div key={book.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition group">
-              <Link to={`/books/${book.id}`}>
-                <div className="h-40 bg-gradient-to-br from-blue-100 to-blue-200 rounded-t-lg flex items-center justify-center overflow-hidden">
+            <div key={book.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition group flex flex-col">
+              <Link to={`/books/${book.id}`} className="flex flex-col flex-1">
+                <div className="h-44 bg-gradient-to-br from-blue-100 to-blue-200 rounded-t-lg flex items-center justify-center overflow-hidden shrink-0">
                   {book.cover_url
                     ? <img src={book.cover_url} alt={book.title} className="h-full w-full object-cover" />
                     : <span className="text-4xl">📚</span>
                   }
                 </div>
-                <div className="p-3">
-                  <h3 className="font-semibold text-sm text-gray-800 line-clamp-2 group-hover:text-blue-600">{book.title}</h3>
-                  <p className="text-xs text-gray-500 mt-1">{book.author}</p>
-                  {book.genre && <span className="text-xs bg-gray-100 px-2 py-0.5 rounded mt-1 inline-block">{book.genre}</span>}
+                <div className="p-3 flex flex-col flex-1">
+                  <h3 className="font-semibold text-sm text-gray-800 line-clamp-2 group-hover:text-blue-600 leading-snug min-h-[2.5rem]">{book.title}</h3>
+                  <p className="text-xs text-gray-500 mt-1 line-clamp-1">{book.author}</p>
+                  <div className="mt-1 min-h-[1.25rem]">
+                    {book.genre && <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">{book.genre}</span>}
+                  </div>
                 </div>
               </Link>
-              <div className="px-3 pb-3">
+              <div className="px-3 pb-3 pt-1 border-t border-gray-50">
                 <div className="flex items-center justify-between mb-2">
                   <span className={`text-xs font-medium ${book.available_copies > 0 ? 'text-green-600' : 'text-red-500'}`}>
                     {book.available_copies > 0 ? `${book.available_copies} available` : 'Unavailable'}
                   </span>
                 </div>
-                {book.available_copies > 0 && (
-                  <button
-                    onClick={() => handleCheckout(book.id)}
-                    className="w-full text-xs bg-blue-600 text-white py-1.5 rounded hover:bg-blue-700"
-                  >
-                    Checkout
-                  </button>
-                )}
+                <button
+                  onClick={() => handleCheckout(book.id)}
+                  disabled={book.available_copies === 0}
+                  className="w-full text-xs bg-blue-600 text-white py-1.5 rounded hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed transition"
+                >
+                  {book.available_copies > 0 ? 'Checkout' : 'Unavailable'}
+                </button>
               </div>
             </div>
           ))}
