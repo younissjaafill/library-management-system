@@ -1,0 +1,124 @@
+import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import { Search, Plus } from 'lucide-react'
+import { useApi } from '../hooks/useApi'
+import { useUser } from '@clerk/clerk-react'
+import toast from 'react-hot-toast'
+
+export default function BooksPage() {
+  const api = useApi()
+  const { user } = useUser()
+  const role = user?.publicMetadata?.role || 'member'
+  const [books, setBooks] = useState([])
+  const [search, setSearch] = useState('')
+  const [genre, setGenre] = useState('')
+  const [availableOnly, setAvailableOnly] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  const fetchBooks = async () => {
+    setLoading(true)
+    const params = {}
+    if (search) params.q = search
+    if (genre) params.genre = genre
+    if (availableOnly) params.available = true
+    const { data } = await api.get('/api/books', { params })
+    setBooks(data)
+    setLoading(false)
+  }
+
+  useEffect(() => { fetchBooks() }, [search, genre, availableOnly])
+
+  const handleCheckout = async (bookId) => {
+    try {
+      await api.post(`/api/checkouts/checkout/${bookId}`)
+      toast.success('Book checked out successfully!')
+      fetchBooks()
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Failed to checkout')
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold text-gray-800">Library Catalog</h1>
+        {['admin', 'librarian'].includes(role) && (
+          <Link to="/admin" className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+            <Plus size={16} /> Add Book
+          </Link>
+        )}
+      </div>
+
+      {/* Search & Filters */}
+      <div className="flex gap-3 mb-6">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
+          <input
+            className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="Search by title, author, ISBN..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+        <select
+          className="border rounded-lg px-3 py-2 focus:outline-none"
+          value={genre}
+          onChange={e => setGenre(e.target.value)}
+        >
+          <option value="">All Genres</option>
+          {['Fiction', 'Non-Fiction', 'Science', 'History', 'Biography', 'Technology', 'Fantasy', 'Mystery'].map(g => (
+            <option key={g} value={g}>{g}</option>
+          ))}
+        </select>
+        <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+          <input type="checkbox" checked={availableOnly} onChange={e => setAvailableOnly(e.target.checked)} />
+          Available only
+        </label>
+      </div>
+
+      {/* Book Grid */}
+      {loading ? (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {[...Array(10)].map((_, i) => (
+            <div key={i} className="bg-gray-200 animate-pulse rounded-lg h-64" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {books.map(book => (
+            <div key={book.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition group">
+              <Link to={`/books/${book.id}`}>
+                <div className="h-40 bg-gradient-to-br from-blue-100 to-blue-200 rounded-t-lg flex items-center justify-center overflow-hidden">
+                  {book.cover_url
+                    ? <img src={book.cover_url} alt={book.title} className="h-full w-full object-cover" />
+                    : <span className="text-4xl">📚</span>
+                  }
+                </div>
+                <div className="p-3">
+                  <h3 className="font-semibold text-sm text-gray-800 line-clamp-2 group-hover:text-blue-600">{book.title}</h3>
+                  <p className="text-xs text-gray-500 mt-1">{book.author}</p>
+                  {book.genre && <span className="text-xs bg-gray-100 px-2 py-0.5 rounded mt-1 inline-block">{book.genre}</span>}
+                </div>
+              </Link>
+              <div className="px-3 pb-3">
+                <div className="flex items-center justify-between mb-2">
+                  <span className={`text-xs font-medium ${book.available_copies > 0 ? 'text-green-600' : 'text-red-500'}`}>
+                    {book.available_copies > 0 ? `${book.available_copies} available` : 'Unavailable'}
+                  </span>
+                </div>
+                {book.available_copies > 0 && (
+                  <button
+                    onClick={() => handleCheckout(book.id)}
+                    className="w-full text-xs bg-blue-600 text-white py-1.5 rounded hover:bg-blue-700"
+                  >
+                    Checkout
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
