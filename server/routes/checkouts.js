@@ -2,10 +2,19 @@ const router = require('express').Router();
 const db = require('../db');
 const { authenticate, syncUser } = require('../middleware/auth');
 
-// Checkout a book
+const BORROW_PLANS = {
+  '2_weeks': { days: 14,  price: 2.00  },
+  '1_month':  { days: 30,  price: 5.00  },
+  '2_months': { days: 60,  price: 9.00  },
+  '3_months': { days: 90,  price: 12.00 },
+};
+
+// Checkout a book (direct, not via cart)
 router.post('/checkout/:bookId', authenticate, syncUser, async (req, res) => {
   const { bookId } = req.params;
   const userId = req.auth.userId;
+  const borrowPeriod = req.body.borrowPeriod || '2_weeks';
+  const plan = BORROW_PLANS[borrowPeriod] || BORROW_PLANS['2_weeks'];
 
   const book = await db.query('SELECT * FROM books WHERE id = $1', [bookId]);
   if (!book.rows[0]) return res.status(404).json({ error: 'Book not found' });
@@ -20,8 +29,10 @@ router.post('/checkout/:bookId', authenticate, syncUser, async (req, res) => {
 
   await db.query('BEGIN');
   const checkout = await db.query(
-    `INSERT INTO checkouts (book_id, user_id) VALUES ($1, $2) RETURNING *`,
-    [bookId, userId]
+    `INSERT INTO checkouts (book_id, user_id, borrow_period, price, due_date)
+     VALUES ($1, $2, $3, $4, NOW() + ($5 || ' days')::INTERVAL)
+     RETURNING *`,
+    [bookId, userId, borrowPeriod, plan.price, plan.days]
   );
   await db.query(
     'UPDATE books SET available_copies = available_copies - 1 WHERE id = $1',

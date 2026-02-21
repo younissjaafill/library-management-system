@@ -3,17 +3,22 @@ import { Link } from 'react-router-dom'
 import { Search, Plus } from 'lucide-react'
 import { useApi } from '../hooks/useApi'
 import { useUser } from '@clerk/clerk-react'
+import { useCart } from '../contexts/CartContext'
+import BorrowModal from '../components/BorrowModal'
 import toast from 'react-hot-toast'
 
 export default function BooksPage() {
   const api = useApi()
   const { user } = useUser()
   const role = user?.publicMetadata?.role || 'member'
+  const { refreshCart } = useCart()
   const [books, setBooks] = useState([])
   const [search, setSearch] = useState('')
   const [genre, setGenre] = useState('')
   const [availableOnly, setAvailableOnly] = useState(false)
   const [loading, setLoading] = useState(true)
+  // Modal state: selectedBook = null means closed
+  const [selectedBook, setSelectedBook] = useState(null)
 
   const fetchBooks = async () => {
     setLoading(true)
@@ -28,18 +33,29 @@ export default function BooksPage() {
 
   useEffect(() => { fetchBooks() }, [search, genre, availableOnly])
 
-  const handleCheckout = async (bookId) => {
+  // Called when user confirms a period in the modal
+  const handleAddToCart = async (borrowPeriod) => {
     try {
-      await api.post(`/api/checkouts/checkout/${bookId}`)
-      toast.success('Book checked out successfully!')
-      fetchBooks()
+      await api.post('/api/cart/add', { bookId: selectedBook.id, borrowPeriod })
+      await refreshCart()
+      toast.success(`"${selectedBook.title}" added to cart!`)
+      setSelectedBook(null)
     } catch (e) {
-      toast.error(e.response?.data?.error || 'Failed to checkout')
+      toast.error(e.response?.data?.error || 'Failed to add to cart')
     }
   }
 
   return (
     <div>
+      {/* Borrow period modal */}
+      {selectedBook && (
+        <BorrowModal
+          book={selectedBook}
+          onConfirm={handleAddToCart}
+          onClose={() => setSelectedBook(null)}
+        />
+      )}
+
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-800">Library Catalog</h1>
         {['admin', 'librarian'].includes(role) && (
@@ -109,11 +125,11 @@ export default function BooksPage() {
                   </span>
                 </div>
                 <button
-                  onClick={() => handleCheckout(book.id)}
+                  onClick={() => setSelectedBook(book)}
                   disabled={book.available_copies === 0}
                   className="w-full text-xs bg-blue-600 text-white py-1.5 rounded hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed transition"
                 >
-                  {book.available_copies > 0 ? 'Checkout' : 'Unavailable'}
+                  {book.available_copies > 0 ? 'Borrow' : 'Unavailable'}
                 </button>
               </div>
             </div>

@@ -1,12 +1,14 @@
 import { Link, useLocation } from 'react-router-dom'
 import { UserButton, useUser } from '@clerk/clerk-react'
-import { BookOpen, BookMarked, Settings, Bot } from 'lucide-react'
+import { BookOpen, BookMarked, Settings, Bot, ShoppingCart } from 'lucide-react'
+import { useCart } from '../contexts/CartContext'
 
 export default function Navbar() {
   const { user } = useUser()
   const role = user?.publicMetadata?.role || 'member'
   const loc = useLocation()
   const active = (path) => loc.pathname === path ? 'text-blue-600 font-semibold' : 'text-gray-600 hover:text-blue-600'
+  const { cartItems } = useCart()
 
   return (
     <nav className="bg-white shadow-sm border-b">
@@ -29,6 +31,16 @@ export default function Navbar() {
               <Settings size={16} /> Admin
             </Link>
           )}
+          {/* Cart icon with badge */}
+          <Link to="/cart" className={`relative flex items-center gap-1 text-sm ${active('/cart')}`}>
+            <ShoppingCart size={16} />
+            Cart
+            {cartItems.length > 0 && (
+              <span className="absolute -top-2 -right-3 min-w-[18px] h-[18px] bg-blue-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
+                {cartItems.length}
+              </span>
+            )}
+          </Link>
           <div className="flex items-center gap-2">
             <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full capitalize">{role}</span>
             <UserButton afterSignOutUrl="/sign-in" />
