@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Search, Plus } from 'lucide-react'
 import { useApi } from '../hooks/useApi'
-import { useUser } from '@clerk/clerk-react'
+import { useUser, useAuth } from '@clerk/clerk-react'
 import { useCart } from '../contexts/CartContext'
 import BorrowModal from '../components/BorrowModal'
 import toast from 'react-hot-toast'
@@ -10,8 +10,10 @@ import toast from 'react-hot-toast'
 export default function BooksPage() {
   const api = useApi()
   const { user } = useUser()
+  const { isSignedIn } = useAuth()
   const role = user?.publicMetadata?.role || 'member'
   const { refreshCart } = useCart()
+  const navigate = useNavigate()
   const [books, setBooks] = useState([])
   const [search, setSearch] = useState('')
   const [genre, setGenre] = useState('')
@@ -32,6 +34,16 @@ export default function BooksPage() {
   }
 
   useEffect(() => { fetchBooks() }, [search, genre, availableOnly])
+
+  // Opens borrow modal — redirects to sign-in for unauthenticated users
+  const handleBorrowClick = (book) => {
+    if (!isSignedIn) {
+      toast('Please sign in to borrow books', { icon: '🔒' })
+      navigate('/sign-in')
+      return
+    }
+    setSelectedBook(book)
+  }
 
   // Called when user confirms a period in the modal
   const handleAddToCart = async (borrowPeriod) => {
@@ -66,7 +78,7 @@ export default function BooksPage() {
       </div>
 
       {/* Search & Filters */}
-      <div className="flex gap-3 mb-6">
+      <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
           <input
@@ -76,20 +88,22 @@ export default function BooksPage() {
             onChange={e => setSearch(e.target.value)}
           />
         </div>
-        <select
-          className="border rounded-lg px-3 py-2 focus:outline-none"
-          value={genre}
-          onChange={e => setGenre(e.target.value)}
-        >
-          <option value="">All Genres</option>
-          {['Fiction', 'Non-Fiction', 'Science', 'Science Fiction', 'History', 'Biography', 'Technology', 'Fantasy', 'Mystery'].map(g => (
-            <option key={g} value={g}>{g}</option>
-          ))}
-        </select>
-        <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
-          <input type="checkbox" checked={availableOnly} onChange={e => setAvailableOnly(e.target.checked)} />
-          Available only
-        </label>
+        <div className="flex gap-3 items-center">
+          <select
+            className="flex-1 sm:flex-none border rounded-lg px-3 py-2 focus:outline-none text-sm"
+            value={genre}
+            onChange={e => setGenre(e.target.value)}
+          >
+            <option value="">All Genres</option>
+            {['Fiction', 'Non-Fiction', 'Science', 'Science Fiction', 'History', 'Biography', 'Technology', 'Fantasy', 'Mystery'].map(g => (
+              <option key={g} value={g}>{g}</option>
+            ))}
+          </select>
+          <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer whitespace-nowrap">
+            <input type="checkbox" checked={availableOnly} onChange={e => setAvailableOnly(e.target.checked)} />
+            Available only
+          </label>
+        </div>
       </div>
 
       {/* Book Grid */}
@@ -125,7 +139,7 @@ export default function BooksPage() {
                   </span>
                 </div>
                 <button
-                  onClick={() => setSelectedBook(book)}
+                  onClick={() => handleBorrowClick(book)}
                   disabled={book.available_copies === 0}
                   className="w-full text-xs bg-blue-600 text-white py-1.5 rounded hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed transition"
                 >

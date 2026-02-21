@@ -1,5 +1,5 @@
-import { Routes, Route } from 'react-router-dom'
-import { SignedIn, SignedOut, RedirectToSignIn } from '@clerk/clerk-react'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { SignedOut } from '@clerk/clerk-react'
 import { Toaster } from 'react-hot-toast'
 import Navbar from './components/Navbar'
 import BooksPage from './pages/BooksPage'
@@ -23,32 +23,40 @@ function Footer() {
   )
 }
 
+// Redirects unauthenticated users to /sign-in
+function ProtectedRoute({ children }) {
+  return (
+    <>
+      <SignedOut>
+        <Navigate to="/sign-in" replace />
+      </SignedOut>
+      {children}
+    </>
+  )
+}
+
 export default function App() {
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <Toaster position="top-right" />
-      <SignedIn>
-        <CartProvider>
-          <Navbar />
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8">
-            <Routes>
-              <Route path="/" element={<BooksPage />} />
-              <Route path="/books/:id" element={<BookDetailPage />} />
-              <Route path="/my-checkouts" element={<MyCheckoutsPage />} />
-              <Route path="/admin" element={<AdminPage />} />
-              <Route path="/ai-chat" element={<AIChatPage />} />
-              <Route path="/cart" element={<CartPage />} />
-            </Routes>
-          </main>
-          <Footer />
-        </CartProvider>
-      </SignedIn>
-      <SignedOut>
-        <Routes>
-          <Route path="/sign-in" element={<SignInPage />} />
-          <Route path="*" element={<RedirectToSignIn />} />
-        </Routes>
-      </SignedOut>
-    </div>
+    <CartProvider>
+      <div className="min-h-screen bg-gray-50 flex flex-col">
+        <Toaster position="top-right" />
+        <Navbar />
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+          <Routes>
+            {/* Public — visible to everyone */}
+            <Route path="/" element={<BooksPage />} />
+            <Route path="/books/:id" element={<BookDetailPage />} />
+            <Route path="/sign-in" element={<SignInPage />} />
+            {/* Protected — require sign-in */}
+            <Route path="/my-checkouts" element={<ProtectedRoute><MyCheckoutsPage /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute><AdminPage /></ProtectedRoute>} />
+            <Route path="/ai-chat" element={<ProtectedRoute><AIChatPage /></ProtectedRoute>} />
+            <Route path="/cart" element={<ProtectedRoute><CartPage /></ProtectedRoute>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+        <Footer />
+      </div>
+    </CartProvider>
   )
 }

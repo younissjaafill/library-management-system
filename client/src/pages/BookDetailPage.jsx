@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Sparkles, BookMarked } from 'lucide-react'
 import { useApi } from '../hooks/useApi'
-import { useUser } from '@clerk/clerk-react'
+import { useUser, useAuth } from '@clerk/clerk-react'
 import toast from 'react-hot-toast'
 
 export default function BookDetailPage() {
@@ -10,6 +10,7 @@ export default function BookDetailPage() {
   const api = useApi()
   const navigate = useNavigate()
   const { user } = useUser()
+  const { isSignedIn } = useAuth()
   const role = user?.publicMetadata?.role || 'member'
   const [book, setBook] = useState(null)
   const [loadingSummary, setLoadingSummary] = useState(false)
@@ -29,6 +30,11 @@ export default function BookDetailPage() {
   }
 
   const handleCheckout = async () => {
+    if (!isSignedIn) {
+      toast('Please sign in to borrow books', { icon: '🔒' })
+      navigate('/sign-in')
+      return
+    }
     try {
       await api.post(`/api/checkouts/checkout/${id}`)
       toast.success('Checked out!')
@@ -43,9 +49,9 @@ export default function BookDetailPage() {
       <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-gray-500 hover:text-gray-800 mb-6">
         <ArrowLeft size={16} /> Back
       </button>
-      <div className="bg-white rounded-xl shadow-sm border p-8">
-        <div className="flex gap-6">
-          <div className="w-32 h-48 bg-gradient-to-br from-blue-100 to-blue-200 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+      <div className="bg-white rounded-xl shadow-sm border p-4 sm:p-8">
+        <div className="flex flex-col sm:flex-row gap-6">
+          <div className="w-full sm:w-32 h-48 bg-gradient-to-br from-blue-100 to-blue-200 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
             {book.cover_url
               ? <img src={book.cover_url} alt={book.title} className="h-full w-full object-cover" />
               : <span className="text-5xl">📚</span>
@@ -86,7 +92,7 @@ export default function BookDetailPage() {
             <h2 className="font-semibold text-purple-800 flex items-center gap-2">
               <Sparkles size={16} /> AI Summary
             </h2>
-            {!book.ai_summary && (
+            {!book.ai_summary && isSignedIn && (
               <button onClick={generateSummary} disabled={loadingSummary}
                 className="text-xs bg-purple-600 text-white px-3 py-1 rounded hover:bg-purple-700 disabled:opacity-50">
                 {loadingSummary ? 'Generating...' : 'Generate'}
